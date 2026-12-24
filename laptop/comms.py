@@ -58,6 +58,8 @@ def _load_nav_tags(config_path: str) -> tuple[list[NavTag], dict[int, tuple[floa
 class CommsNode:
     def __init__(self, listen_port: int = 5005, cmd_port: int = 5006,
                  config_path: str | None = None):
+        """Initialises the communication settings, sockets, threads and
+            data structures required to manage communication with drones."""
         self._listen_port = listen_port
         self._cmd_port    = cmd_port
 
@@ -88,6 +90,8 @@ class CommsNode:
     # -----------------------------------------------------------------------
 
     def start(self) -> None:
+        """Creates and binds the UDP receiving socket, and starts the
+            background threads responsible for communication tasks."""
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self._sock.bind(("", self._listen_port))
@@ -106,6 +110,8 @@ class CommsNode:
         log.info("CommsNode listening on UDP port %d", self._listen_port)
 
     def stop(self) -> None:
+        """Signals the background communication threads to terminate,
+            waits for them and closes the receiving socket."""
         self._running = False
         if self._thread:
             self._thread.join(timeout=3.0)
@@ -131,7 +137,9 @@ class CommsNode:
     # -----------------------------------------------------------------------
 
     def send_command(self, drone_id: int, cmd: CommandPacket) -> bool:
-        """Send a command to a specific drone.  Returns False if IP unknown."""
+        """Retrieves the destination drone's IP address, serialises the
+            command using protocol.py and requests its transmission.
+            Returns False if the drone's IP address is unknown."""
         with self._lock:
             ip = self._drone_ips.get(drone_id)
             cmd.found_tag_ids = list(self._tag_registry.keys())[:MAX_FOUND_TAGS]
@@ -142,7 +150,8 @@ class CommsNode:
         return True
 
     def send_raw(self, drone_id: int, data: bytes) -> bool:
-        """Send a pre-built packet to one drone.  Returns False if IP unknown."""
+        """Sends an already-serialised binary packet to a specific drone
+            without performing additional encoding."""
         with self._lock:
             ip = self._drone_ips.get(drone_id)
         if ip is None:
@@ -151,7 +160,8 @@ class CommsNode:
         return True
 
     def send_all(self, cmd: CommandPacket) -> None:
-        """Send the same command to every drone whose IP is known."""
+        """Serialises and sends the same command to all drones whose
+            IP addresses are known."""
         with self._lock:
             ips = list(self._drone_ips.values())
             cmd.found_tag_ids = list(self._tag_registry.keys())[:MAX_FOUND_TAGS]
@@ -160,10 +170,14 @@ class CommsNode:
             self._send_bytes(ip, data)
 
     def known_drones(self) -> dict[int, str]:
+        """Returns a copy of the dictionary mapping discovered drone IDs
+            to their corresponding IP addresses."""
         with self._lock:
             return dict(self._drone_ips)
 
     def tag_registry(self) -> dict[int, int]:
+        """Returns a copy of the dictionary mapping claimed AprilTag IDs
+            to the IDs of the drones that claimed them."""
         with self._lock:
             return dict(self._tag_registry)
 
@@ -231,10 +245,15 @@ class CommsNode:
     # -----------------------------------------------------------------------
 
     def _nav_data_for(self, drone_id: int) -> bytes:
-        """Return the pre-built nav-tags packet for this drone (caller holds lock)."""
+        """Retrieves the prepared navigation AprilTag packet for a
+            specific drone, or the default packet if none is available."""
         return self._nav_tags_per_drone.get(drone_id, self._nav_tags_default)
 
     def _recv_loop(self) -> None:
+        """Continuously receives and decodes incoming telemetry packets,
+            discovers drones by associating their IDs with their IP addresses,
+            updates drone positions and tag claims, sends navigation tags
+            on first contact, and executes registered telemetry callbacks."""
         while self._running:
             try:
                 data, (src_ip, _) = self._sock.recvfrom(4096)
@@ -320,6 +339,9 @@ class CommsNode:
                     self._send_bytes(ip, build_peers_command(peers))
 
     def _send_bytes(self, ip: str, data: bytes) -> None:
+        """Creates a temporary UDP socket and transmits binary data to
+            the specified destination IP address and command port,
+            logging any socket transmission errors."""
         try:
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
                 s.sendto(data, (ip, self._cmd_port))
