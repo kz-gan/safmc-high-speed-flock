@@ -1,13 +1,30 @@
 """
-Packet definitions for ESP32 ↔ laptop UDP protocol.
+Defines the UDP communication protocol between the laptop and the ESP32.
 
-Telemetry (ESP32 → laptop, 10 Hz):
-    Fixed-size packet.
+This module establishes a common data format for both devices by
+serialising outgoing commands into binary packets and deserialising
+incoming data into structured Python objects.
 
-Command (laptop → ESP32, event-driven):
-    Fixed 22-byte mission packet, plus variable-size control packets.
+Supported packet types:
+    - Telemetry (ESP32 → laptop, 10 Hz):
+        Fixed-size packets reporting the drone's status.
 
-Camera preview (ESP32 → laptop, port CAMERA_STREAM_PORT): see parse_camera_chunk().
+    - AprilTag debug (ESP32 → laptop, 10 Hz):
+        Variable-length packets reporting real-time AprilTag detections.
+
+    - Command (laptop → ESP32, event-driven):
+        Fixed 22-byte mission packets and other control packets.
+
+    - Camera preview (ESP32 → laptop, port CAMERA_STREAM_PORT):
+        UDP datagrams containing JPEG image chunks.
+        See parse_camera_chunk().
+
+When introducing new drone functionalities that require communication
+between the laptop and the ESP32, the corresponding packet formats,
+encoding and decoding methods must be defined consistently on both sides.
+
+This module defines how information is structured and interpreted,
+rather than how packets are transmitted or commands are executed.
 """
 
 import math
@@ -61,8 +78,8 @@ NAV_STATE_NAMES = {
 
 # Wire format: pkt_type, drone_id, ned_x, ned_y, heading_rad,
 #              nav_state, tag_id, tag_dist_m, vfh_blocked[32], is_stuck, reloc_age_s
-_TELEM_HDR_FMT  = "<BBfffBbf32sBH"
-_TELEM_HDR_SIZE = struct.calcsize(_TELEM_HDR_FMT)   # 55 bytes
+_TELEM_HDR_FMT  = "<BBfffBbf32sBH"    # This is the struct format of the telemetry packet, where B: unsigned int, f: float, etc.
+_TELEM_HDR_SIZE = struct.calcsize(_TELEM_HDR_FMT)   # 55 bytes = 1+1+4+4+4+1+1+4+32+1+2
 
 
 @dataclass
@@ -83,6 +100,7 @@ class TelemetryPacket:
         return NAV_STATE_NAMES.get(self.nav_state, f"UNKNOWN({self.nav_state})")
 
 
+# Convert the raw binary data received from the drone into a TelemetryPacket object that the laptop can understand and use.
 def parse_telemetry(data: bytes) -> Optional[TelemetryPacket]:
     """Parse a raw UDP payload into a TelemetryPacket. Returns None on error."""
     if len(data) < _TELEM_HDR_SIZE:
@@ -120,14 +138,17 @@ def parse_telemetry(data: bytes) -> Optional[TelemetryPacket]:
 # ---------------------------------------------------------------------------
 
 # Header: pkt_type, drone_id, frame_ms, proc_ms, latched_id, raw_count, count
+# Header: Contains shared packet information and metadata needed to interpret the detection records.
 _AT_DEBUG_HDR_FMT  = "<BBIHbBB"
 _AT_DEBUG_HDR_SIZE = struct.calcsize(_AT_DEBUG_HDR_FMT)   # 11 bytes
 
 # Per detection: id, hamming, margin, cx, cy, tx, ty, tz, pose_err
+# Detection records: Contain detailed information about each individual AprilTag detected in the camera frame.
 _AT_DET_FMT  = "<bB7f"
 _AT_DET_SIZE = struct.calcsize(_AT_DET_FMT)               # 30 bytes
 
 
+#Every 
 @dataclass
 class TagDetection:
     id:       int     # tag ID (tag16h5)
@@ -209,6 +230,7 @@ class CommandPacket:
     found_tag_ids: list      = field(default_factory=list)  # up to 8 tag IDs
 
 
+#encodes commands from the laptop into binary data to be sent to the drone.
 def build_command(cmd: CommandPacket) -> bytes:
     """Serialise a CommandPacket to bytes ready to send over UDP."""
     tag_ids = (cmd.found_tag_ids + [-1] * MAX_FOUND_TAGS)[:MAX_FOUND_TAGS]
@@ -221,6 +243,7 @@ CAMERA_STREAM_MIN_QUALITY = 10
 CAMERA_STREAM_MAX_QUALITY = 90
 
 
+# Builds a binary command to start, maintain or stop the drone's camera stream with specified FPS and image quality.
 def build_camera_stream_command(enabled: bool = True, max_fps: int = 0,
                                 quality: int = 0) -> bytes:
     """Keepalive, sent every second: pkt, cmd, enable, max_fps, quality.
@@ -267,7 +290,7 @@ class CameraChunk:
 
 def camera_packet_version(data: bytes) -> Optional[int]:
     """Version byte of any ECAM datagram, else None (to report a mismatch)."""
-    return data[4] if len(data) >= 5 and data[:4] == CAMERA_MAGIC else None
+    return data[4] if len(data) >= 5 and data[:4] == CAMERA_MAGIC else Noneb
 
 
 def parse_camera_chunk(data: bytes) -> Optional[CameraChunk]:

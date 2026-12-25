@@ -4,7 +4,7 @@
 # requirements.txt stays the one package list: conda installs Python, pip
 # installs the rest from it.  After editing requirements.txt:
 #   conda env update -f laptop/environment.yml
-name: cde1302-laptop
+name: safmc-laptop
 channels:
   - conda-forge
   - nodefaults
