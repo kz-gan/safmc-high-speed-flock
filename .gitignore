@@ -1,0 +1,17 @@
+# Python generated files
+__pycache__/
+*.pyc
+
+# Compiled AprilTag library
+.apriltag-host/
+
+# Captured camera images
+esp32_camera_*.png
+tag_stream_*.png
+
+# Local Python environments
+.venv/
+venv/
+
+# ESP32 build output
+/build/
