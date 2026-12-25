@@ -99,8 +99,8 @@ MAX_DETECTIONS = 32     # per frame; extras are counted, not returned
 
 # Drone (body) frame: x forward, y right, z down, origin at the drone centre.
 # Camera frame (AprilTag pose): x image right, y image down, z out of the lens.
-CAM_PITCH_DEG = 0.0                 # lens looks straight forward (camera mount at 90°)
-CAM_POS_M     = (0.02, 0.0, 0.0)    # lens position in the drone frame
+CAM_PITCH_DEG = 0.0                # lens looks forward
+CAM_POS_M     = (0.08, 0.0, 0.0)    # lens position in the drone frame
 
 _P = math.radians(CAM_PITCH_DEG)
 # Columns are the camera's x, y, z axes written in the drone frame.

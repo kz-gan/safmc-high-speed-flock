@@ -143,10 +143,10 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--esp-ip", required=True,
                         help="drone IP, 192.168.1.(200 + drone id)")
     parser.add_argument("--fps", type=int, default=0,
-                        help=f"1-{CAMERA_STREAM_MAX_FPS} (default: firmware, 10)")
+                        help=f"1-{CAMERA_STREAM_MAX_FPS} (default: firmware, 15)")
     parser.add_argument("--quality", type=int, default=0,
                         help=f"JPEG quality {CAMERA_STREAM_MIN_QUALITY}-"
-                             f"{CAMERA_STREAM_MAX_QUALITY} (default: firmware, 60)")
+                             f"{CAMERA_STREAM_MAX_QUALITY} (default: firmware, 90)")
     parser.add_argument("--scale", type=float, default=2.0,
                         help="window scale (default: 2)")
     args = parser.parse_args()
